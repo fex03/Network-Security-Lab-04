@@ -5,25 +5,56 @@ from scapy.layers.bluetooth import L2CAP_Hdr, ATT_Hdr
 def get_AdvA(pcap):
     
     for pkt in pcap:
-        if (pkt.haslayer(BTLE) 
-        and pkt.haslayer(BTLE_ADV_IND)
-        and pkt[BTLE].access_addr == 0x8E89BED6
-        and b"ENV-MeetingRoom" in bytes(pkt[BTLE_ADV_IND])):
+        if (
+            pkt.haslayer(BTLE) 
+            and pkt.haslayer(BTLE_ADV_IND)
+            and pkt[BTLE].access_addr == 0x8E89BED6
+            and b"ENV-MeetingRoom" in bytes(pkt[BTLE_ADV_IND])
+        ):
             return pkt[BTLE_ADV_IND].AdvA
         
         
 def get_AA(adv_a, pcap):
     for pkt in pcap:
-        if (pkt.haslayer(BTLE)
+        if (
+            pkt.haslayer(BTLE)
             and pkt.haslayer(BTLE_CONNECT_REQ)
             and pkt[BTLE].access_addr == 0x8E89BED6
-            and pkt[BTLE_CONNECT_REQ].AdvA == adv_a):
-            return pkt[BTLE_CONNECT_REQ].AA
+            and pkt[BTLE_CONNECT_REQ].AdvA == adv_a
+            ):
+                return pkt[BTLE_CONNECT_REQ].AA
         
         
-pcap = rdpcap("capture-4.pcap")
-adv_a = get_AdvA(pcap)
-print(adv_a)
+def get_handle(aa, pcap):
+    target_uuid = bytes.fromhex("6e400001b5a3f393e0a9e50e24dc4179")
 
-aa = get_AA(adv_a, pcap)
-print(aa)
+    for pkt in pcap:
+        if (
+            pkt.haslayer(BTLE)
+            and pkt.haslayer(ATT_Hdr)
+            and pkt[BTLE].access_addr == aa
+            and pkt[ATT_Hdr].opcode == 0x09
+        ):
+            payload = bytes(pkt[ATT_Hdr].payload)
+
+            # Byte 0 is the entry size; 21 bytes means a 128-bit UUID declaration
+            if payload[0] != 21:
+                continue
+
+            for i in range(1, len(payload), 21):
+                chunk = payload[i : i + 21]
+                uuid_be = chunk[5:21][::-1]
+
+                if uuid_be == target_uuid:
+                    return int.from_bytes(chunk[3:5], "little")
+                
+                
+pcap = rdpcap("capture-4.pcap")
+target_adv_a = get_AdvA(pcap)
+print(target_adv_a)
+
+target_aa = get_AA(target_adv_a, pcap)
+print(hex(target_aa))
+
+handle = get_handle(target_aa, pcap)
+print(hex(handle))
