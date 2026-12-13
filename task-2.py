@@ -1,25 +1,20 @@
+from collections import defaultdict
 from scapy.all import rdpcap
 from scapy.layers.bluetooth4LE import BTLE
 from scapy.layers.bluetooth import ATT_Hdr
 
 pcap = rdpcap("capture-5.pcap")
 
-connections = []
+group_by_connections = defaultdict(list)
 
-for pkt in pcap:
-    if(
-        pkt.haslayer(BTLE)
-    ):
-        if pkt[BTLE].access_addr not in connections:
-            connections.append(pkt[BTLE].access_addr)
+for idx, pkt in enumerate(pcap):
+    if not pkt.haslayer(BTLE):
+        continue
+    
+    acc_addr = pkt[BTLE].access_addr
+    
+    if acc_addr != 0x8e89bed6:
+        group_by_connections[acc_addr].append(idx)
             
-print(connections)
-            
-for conn in connections:
-        print(f"\nConnections with AA: {conn}\n")
-        for idx, pkt in enumerate(pcap):
-            if(
-                pkt.haslayer(BTLE)
-            ):
-                if pkt[BTLE].access_addr == conn:
-                    print(idx)
+for acc_addr in group_by_connections:
+        print(f"\nConnections with AA {hex(acc_addr)}: {group_by_connections[acc_addr]}\n")
