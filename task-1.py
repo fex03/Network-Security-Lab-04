@@ -80,7 +80,7 @@ def get_log(aa, hdl, pcap):
     if (
         max(chunks.keys()) - min(chunks.keys()) + 1 != len(chunks)
     ):
-        raise Exception("Some fragment was missed in the connection.")
+        raise ValueError("Some fragment was missed in the connection.")
     
 
     log = b"".join(log_bytes).decode("utf-8")
