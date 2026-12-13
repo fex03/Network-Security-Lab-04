@@ -13,7 +13,7 @@ for idx, pkt in enumerate(pcap):
     
     acc_addr = pkt[BTLE].access_addr
     
-    if acc_addr != 0x8e89bed6:
+    if acc_addr != 0x8e89bed6 and pkt.haslayer(ATT_Hdr):
         group_by_connections[acc_addr].append(idx)
             
 for acc_addr in group_by_connections:
