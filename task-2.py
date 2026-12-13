@@ -151,7 +151,7 @@ while True:
     
     with conn, conn.makefile("r", encoding="utf-8") as reader:
         notify = reader.readline()
-        notify.strip()
+        print(notify.strip())
         
         if not notify:
             continue
@@ -159,7 +159,26 @@ while True:
         tokens = notify.strip().split()
         challenge = bytes.fromhex(tokens[2])
         
-        unlock_frame = bytes([unlock_opcode]) + current_counter.to_bytes(2, "little") + challenge
+        unlock_plain_frame = bytes([unlock_opcode]) + current_counter.to_bytes(2, "little") + challenge
+
+        crc_frame = (zlib.crc32(unlock_plain_frame) & 0xFFFFFFFF).to_bytes(4, verified_crc_endian)
         
+        unlock_encr_frame = xor_bytes(unlock_plain_frame + crc_frame, key)
         
+        transmit_msg = f"WRITE {hex(cmd_handle)} {unlock_encr_frame.hex()}\n"
+        conn.sendall(transmit_msg.encode("utf-8"))
+        current_counter += 2
+        
+        notify = reader.readline()
+        print(notify.strip())
+        
+        if not notify:
+            continue
+            
+        tokens = notify.strip().split()
+        status_frame = bytes.fromhex(tokens[2])
+        
+        accept_check = xor_bytes(status_frame, key)[0]
+        if accept_check == 0:
+            print("Accepted and unlocked!")
         
