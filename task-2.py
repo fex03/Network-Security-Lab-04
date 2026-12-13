@@ -21,7 +21,22 @@ for idx, pkt in enumerate(pcap):
 for acc_addr in group_by_connections:
     print(f"\nConnections with AA {hex(acc_addr)}: {group_by_connections[acc_addr]}\n")
     
-for idx, pkt in enumerate(pcap):
-    if idx in connections_idx:
-        if pkt[ATT_Hdr].opcode == 0x0a or pkt[ATT_Hdr].opcode == 0x0b:
-            print(f"{idx}: {hex(pkt[ATT_Hdr].opcode), pkt[ATT_Hdr].payload,int.from_bytes(pkt[ATT_Hdr].payload, "little")}")
+    for idx in group_by_connections[acc_addr]:
+        pkt = pcap[idx]
+        
+        opcode = pkt[ATT_Hdr].opcode
+        payload = bytes(pkt[ATT_Hdr].payload)
+        
+        if(
+            opcode == 0x0b
+        ):
+            print(f"{idx}: {hex(opcode), int.from_bytes(payload, "little")}")
+            
+        elif(
+            opcode == 0x1b
+            or opcode == 0x12
+            or opcode == 0x52
+            ):
+            print(f"{idx}: {hex(opcode), 
+                    hex(int.from_bytes(payload[:2], "little")), len(payload[2:]), 
+                    payload[2:].hex()}")
