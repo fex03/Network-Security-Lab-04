@@ -17,9 +17,18 @@ for idx, pkt in enumerate(pcap):
     if acc_addr != 0x8e89bed6 and pkt.haslayer(ATT_Hdr):
         group_by_connections[acc_addr].append(idx)
         connections_idx.append(idx)
-            
+        
+
+sessions = []    
+    
 for acc_addr in group_by_connections:
     print(f"\nConnections with AA {hex(acc_addr)}: {group_by_connections[acc_addr]}\n")
+    
+    counter = None
+    challenge = None
+    cmd_frame = None
+    status_frame = None
+    cmd_handle = None
     
     for idx in group_by_connections[acc_addr]:
         pkt = pcap[idx]
@@ -30,13 +39,28 @@ for acc_addr in group_by_connections:
         if(
             opcode == 0x0b
         ):
-            print(f"{idx}: {hex(opcode), int.from_bytes(payload, "little")}")
-            
+            counter = int.from_bytes(payload, "little")
         elif(
             opcode == 0x1b
-            or opcode == 0x12
+            and len(payload[2:]) == 4
+        ):
+            challenge = payload[2:].hex()
+        elif(
+            opcode == 0x12
             or opcode == 0x52
-            ):
-            print(f"{idx}: {hex(opcode), 
-                    hex(int.from_bytes(payload[:2], "little")), len(payload[2:]), 
-                    payload[2:].hex()}")
+            and len(payload[2:]) == 11
+        ):
+            cmd_handle = hex(int.from_bytes(payload[:2], "little"))
+            cmd_frame = payload[2:].hex()
+        elif(
+            opcode == 0x1b
+            and len(payload[2:]) == 11
+        ):
+            status_frame = payload[2:].hex()
+            
+    sessions.append((counter, challenge, cmd_frame, status_frame, cmd_handle))
+    
+print(len(sessions))
+
+for s in sessions:
+    print(s)
