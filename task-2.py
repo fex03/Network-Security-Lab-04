@@ -3,6 +3,10 @@ from scapy.all import rdpcap
 from scapy.layers.bluetooth4LE import BTLE
 from scapy.layers.bluetooth import ATT_Hdr
 
+
+def xor_bytes(b1: bytes, b2: bytes) -> bytes:
+    return bytes(x ^ y for x, y in zip(b1, b2))
+
 pcap = rdpcap("capture-5.pcap")
 
 group_by_connections = defaultdict(list)
@@ -44,23 +48,43 @@ for acc_addr in group_by_connections:
             opcode == 0x1b
             and len(payload[2:]) == 4
         ):
-            challenge = payload[2:].hex()
+            challenge = payload[2:]
         elif(
-            opcode == 0x12
-            or opcode == 0x52
+            (opcode == 0x12
+            or opcode == 0x52)
             and len(payload[2:]) == 11
         ):
-            cmd_handle = hex(int.from_bytes(payload[:2], "little"))
-            cmd_frame = payload[2:].hex()
+            cmd_handle = int.from_bytes(payload[:2], "little")
+            cmd_frame = payload[2:]
         elif(
             opcode == 0x1b
             and len(payload[2:]) == 11
         ):
-            status_frame = payload[2:].hex()
+            status_frame = payload[2:]
             
     sessions.append((counter, challenge, cmd_frame, status_frame, cmd_handle))
     
 print(len(sessions))
 
-for s in sessions:
-    print(s)
+def get_challenge_order(sessions):
+    
+    for pos in range(8):
+        unique_results = set()
+        
+        for s in sessions:
+            xor_little_endian = xor_bytes(s[2][pos : pos+4], s[1][::-1])
+            unique_results.add(xor_little_endian)
+            
+        if len(unique_results) == 1:
+            return (pos, "reversed")
+        
+        unique_results = set()
+        for s in sessions:
+                    xor_raw = xor_bytes(s[2][pos : pos+4], s[1])
+                    unique_results.add(xor_raw)
+                    
+        if len(unique_results) == 1:
+            return (pos, "raw")
+
+pos = get_challenge_order(sessions)
+print(pos)
