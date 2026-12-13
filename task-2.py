@@ -66,38 +66,3 @@ for acc_addr in group_by_connections:
     
 print(len(sessions))
 
-def get_key_challenge_field(sessions):
-    
-    for pos in range(8):
-        challenge_xor_cmdframe = set()
-        
-        for s in sessions:
-            xor_little_endian = xor_bytes(s[2][pos : pos+4], s[1][::-1])
-            challenge_xor_cmdframe.add(xor_little_endian)
-            
-        if len(challenge_xor_cmdframe) == 1:
-            return (pos, "reversed", challenge_xor_cmdframe)
-        
-        challenge_xor_cmdframe = set()
-        for s in sessions:
-                    xor_raw = xor_bytes(s[2][pos : pos+4], s[1])
-                    challenge_xor_cmdframe.add(xor_raw)
-                    
-        if len(challenge_xor_cmdframe) == 1:
-            return (pos, "raw", challenge_xor_cmdframe)
-
-pos, order, key_challenge_field = get_key_challenge_field(sessions)
-print(pos, order, key_challenge_field)
-
-def get_key_opcode_field(sessions):
-    for pos in range(3):
-        status_frame = set()
-        
-        for s in sessions:
-            status_frame.add(s[3][pos])
-            
-        if len(status_frame) == 1:
-                    return (pos, status_frame)
-                
-pos, key_opcode_field = get_key_opcode_field(sessions)
-print(pos, key_opcode_field)
