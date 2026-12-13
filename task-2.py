@@ -101,21 +101,39 @@ for crc_endian in ("little", "big"):
 
 assert key is not None, "Failed to recover a valid 11-byte key"
 
-print(f"Key (hex): {key.hex()}")
-print(f"Command handle: {hex(sessions[0][4])}")
-print(f"CRC endianness: {verified_crc_endian}")
-print(f"Start counter: {max(s[0] for s in sessions) + 2}\n")
+def get_live_parameters(
+    sessions: list, key: bytes, crc_endian: str
+) -> tuple[int, int, int]:
+    """Validate all sessions and return (cmd_handle, unlock_opcode, start_counter)."""
+    opcodes = []
+    max_seen_counter = 0
+    cmd_handle = sessions[0][4]
 
-for idx, (counter, challenge, cmd_frame, status_frame, cmd_handle) in enumerate(sessions, start=1):
-    dec_cmd = xor_bytes(cmd_frame, key)
-    dec_status = xor_bytes(status_frame, key)
+    for read_cnt, _, cmd_frame, status_frame, _ in sessions:
+        dec_cmd = xor_bytes(cmd_frame, key)
+        dec_status = xor_bytes(status_frame, key)
 
-    cmd_op = dec_cmd[0]
-    cmd_cnt = int.from_bytes(dec_cmd[1:3], "little")
-    status_code = dec_status[0]
-    status_crc_ok = dec_status[7:11] == (zlib.crc32(dec_status[:7]) & 0xFFFFFFFF).to_bytes(4, verified_crc_endian)
+        expected_status_crc = (zlib.crc32(dec_status[:7]) & 0xFFFFFFFF).to_bytes(
+            4, crc_endian
+        )
+        if dec_status[0] != 0x00 or dec_status[7:11] != expected_status_crc:
+            raise ValueError("Status frame decryption or CRC check failed.")
 
-    print(
-        f"Session {idx}: cmd_opcode={hex(cmd_op)} | counter={cmd_cnt} | "
-        f"status={hex(status_code)} | status_crc_ok={status_crc_ok}"
-    )
+        cmd_op = dec_cmd[0]
+        cmd_cnt = int.from_bytes(dec_cmd[1:3], "little")
+
+        opcodes.append(cmd_op)
+        max_seen_counter = max(max_seen_counter, read_cnt, cmd_cnt)
+
+    # Capture alternates lock/unlock and ends locked (opcodes[-1]), so pick the other opcode
+    unlock_opcode = next(op for op in set(opcodes) if op != opcodes[-1])
+    start_counter = max_seen_counter + 1
+
+    return cmd_handle, unlock_opcode, start_counter
+
+
+cmd_handle, unlock_opcode, start_counter = get_live_parameters(
+    sessions, key, verified_crc_endian
+)
+
+
