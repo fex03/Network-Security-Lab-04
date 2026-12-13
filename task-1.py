@@ -15,6 +15,7 @@ def get_AdvA(pcap):
         
         
 def get_AA(adv_a, pcap):
+    
     for pkt in pcap:
         if (
             pkt.haslayer(BTLE)
@@ -48,6 +49,44 @@ def get_handle(aa, pcap):
                 if uuid_be == target_uuid:
                     return int.from_bytes(chunk[3:5], "little")
                 
+
+def get_log(aa, hdl, pcap):
+    
+    chunks = {}
+    
+    for pkt in pcap:
+        if(
+            pkt.haslayer(BTLE)
+            and pkt.haslayer(ATT_Hdr)
+            and pkt[BTLE].access_addr == aa
+            and pkt[ATT_Hdr].opcode == 0x1b
+        ):
+            payload = bytes(pkt[ATT_Hdr].payload)
+            handle = int.from_bytes(payload[:2], "little")
+            
+            if handle != hdl:
+                continue
+            
+            seq = int.from_bytes(payload[2:4], "little")
+            text = payload[4:]
+            
+            # Overwrites duplicates
+            chunks[seq] = text
+            
+    log_bytes = []
+    for seqn in sorted(chunks):
+        log_bytes.append(chunks[seqn])
+            
+    if (
+        max(chunks.keys()) - min(chunks.keys()) + 1 != len(chunks)
+    ):
+        raise Exception("Some fragment was missed in the connection.")
+    
+
+    log = b"".join(log_bytes).decode("utf-8")
+    return log
+            
+                
                 
 pcap = rdpcap("capture-4.pcap")
 target_adv_a = get_AdvA(pcap)
@@ -56,5 +95,8 @@ print(target_adv_a)
 target_aa = get_AA(target_adv_a, pcap)
 print(hex(target_aa))
 
-handle = get_handle(target_aa, pcap)
-print(hex(handle))
+target_handle = get_handle(target_aa, pcap)
+print(hex(target_handle))
+
+log_with_flag = get_log(target_aa, target_handle, pcap)
+print(log_with_flag)
