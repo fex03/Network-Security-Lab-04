@@ -66,7 +66,7 @@ for acc_addr in group_by_connections:
     
 print(len(sessions))
 
-def get_challenge_order(sessions):
+def get_key_challenge_field(sessions):
     
     for pos in range(8):
         unique_results = set()
@@ -84,7 +84,7 @@ def get_challenge_order(sessions):
                     unique_results.add(xor_raw)
                     
         if len(unique_results) == 1:
-            return (pos, "raw")
+            return (pos, "raw", unique_results)
 
-pos = get_challenge_order(sessions)
+pos = get_key_challenge_field(sessions)
 print(pos)
