@@ -24,5 +24,4 @@ for acc_addr in group_by_connections:
 for idx, pkt in enumerate(pcap):
     if idx in connections_idx:
         if pkt[ATT_Hdr].opcode == 0x0a or pkt[ATT_Hdr].opcode == 0x0b:
-            print(f"{idx}: {hex(pkt[ATT_Hdr].opcode)}")
-        
+            print(f"{idx}: {hex(pkt[ATT_Hdr].opcode), pkt[ATT_Hdr].payload,int.from_bytes(pkt[ATT_Hdr].payload, "little")}")
