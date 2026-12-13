@@ -1,6 +1,6 @@
 from scapy.all import rdpcap
-from scapy.layers.bluetooth4LE import BTLE_RF, BTLE, BTLE_DATA, BTLE_ADV, BTLE_ADV_IND, BTLE_CONNECT_REQ
-from scapy.layers.bluetooth import L2CAP_Hdr, ATT_Hdr
+from scapy.layers.bluetooth4LE import BTLE, BTLE_ADV_IND, BTLE_CONNECT_REQ
+from scapy.layers.bluetooth import ATT_Hdr
 
 def get_AdvA(pcap):
     
