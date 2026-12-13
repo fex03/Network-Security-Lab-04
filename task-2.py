@@ -1,3 +1,4 @@
+import zlib
 from collections import defaultdict
 from scapy.all import rdpcap
 from scapy.layers.bluetooth4LE import BTLE
@@ -66,3 +67,27 @@ for acc_addr in group_by_connections:
     
 print(len(sessions))
 
+opcode_key = bytes(sessions[0][3][0:1])
+
+counter_pt = sessions[0][0].to_bytes(2, "little")
+counter_key = xor_bytes(counter_pt, sessions[0][2][1:3])
+
+challenge_key = xor_bytes(sessions[0][1], sessions[0][2][3:7])
+
+plain_opcode = xor_bytes(sessions[0][2][0:1], opcode_key)
+plain_counter = sessions[0][0].to_bytes(2, "little")
+plain_challenge = sessions[0][1]
+
+plain_7_bytes = plain_opcode + plain_counter + plain_challenge
+
+crc_val = zlib.crc32(plain_7_bytes) & 0xffffffff
+crc_bytes = crc_val.to_bytes(4, "little")
+
+crc_key = xor_bytes(sessions[0][2][7:11], crc_bytes)
+
+key = opcode_key + counter_key + challenge_key + crc_key
+print(key.hex())
+
+# for s in sessions:
+#     xor_bytes(s[2], key)
+#     xor_bytes(s[3], key)
