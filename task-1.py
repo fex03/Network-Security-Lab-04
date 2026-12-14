@@ -3,6 +3,8 @@ from scapy.layers.bluetooth4LE import BTLE, BTLE_ADV_IND, BTLE_CONNECT_REQ
 from scapy.layers.bluetooth import ATT_Hdr
 
 def get_AdvA(pcap) -> str:
+    """Find the advertising MAC address (AdvA) of the ENV-MeetingRoom BLE device from 
+    advertising packets in the capture."""
     
     for pkt in pcap:
         if (
@@ -17,6 +19,7 @@ def get_AdvA(pcap) -> str:
 def get_AA(
     adv_a: str, pcap
     ) -> int:
+    """Find the 32-bit connection Access Address (AA) assigned when connecting to the target AdvA."""
     
     for pkt in pcap:
         if (
@@ -31,6 +34,9 @@ def get_AA(
 def get_handle(
     aa: int, pcap
     ) -> int:
+    """Locate the GATT characteristic value handle matching the target 128-bit Log Data UUID 
+    from 21-byte ATT Read By Type Response entries."""
+    
     target_uuid = bytes.fromhex("6e400001b5a3f393e0a9e50e24dc4179")
 
     for pkt in pcap:
@@ -57,6 +63,8 @@ def get_handle(
 def get_log(
     aa: int, hdl: int, pcap
     ) -> str:
+    """Collect, deduplicate by little-endian sequence number, order, and UTF-8 decode Log Data 
+    notification chunks into the full log."""
     
     chunks = {}
     
