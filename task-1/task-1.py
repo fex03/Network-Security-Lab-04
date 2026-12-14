@@ -1,3 +1,5 @@
+"""BLE GATT log"""
+
 from scapy.all import rdpcap
 from scapy.layers.bluetooth4LE import BTLE, BTLE_ADV_IND, BTLE_CONNECT_REQ
 from scapy.layers.bluetooth import ATT_Hdr

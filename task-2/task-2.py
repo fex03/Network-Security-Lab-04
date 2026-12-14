@@ -1,3 +1,5 @@
+"""BLE Smart lock"""
+
 import zlib
 import socket
 from collections import defaultdict
