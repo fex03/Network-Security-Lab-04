@@ -7,10 +7,14 @@ from scapy.layers.bluetooth import ATT_Hdr
 
 
 def xor_bytes(b1: bytes, b2: bytes) -> bytes:
+    """XOR two equal-length byte sequences byte-by-byte and return the resulting bytes object."""
+    
     return bytes(x ^ y for x, y in zip(b1, b2))
 
 
 def get_grouped_connections(pcap) -> defaultdict:
+    """Group packet indices from a BLE capture by connection access address, excluding 
+    advertising traffic and non-ATT packets."""
     
     group_by_acc_addr = defaultdict(list)
 
@@ -29,6 +33,8 @@ def get_grouped_connections(pcap) -> defaultdict:
 def get_sessions_parameters(
     pcap, connections: defaultdict
     ) -> list:
+    """Extract per-connection counter, challenge, command frame, status frame, and command handle
+    from ATT packets."""
     
     sessions = []    
         
@@ -76,7 +82,9 @@ def get_sessions_parameters(
 def get_key_and_verified_crc(
     sessions: list
     ) -> tuple[bytes, str]:
-
+    """Recover the 11-byte XOR key from the first session and verify CRC-32 endianness 
+    across all sessions."""
+    
     # XORing anything with 0x00 leaves it unchanged
     opcode_key = sessions[0][3][0:1]
 
@@ -147,6 +155,7 @@ def get_live_parameters(
 # TCP SERVER LISTENING ON 9101
 
 def run_server():
+    """Create, configure, bind, and listen on a TCP socket on port 9101."""
     
     server_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -158,6 +167,8 @@ def open_door(
     server_sock, key: bytes, verified_crc_endian: str, 
     start_counter: int, unlock_opcode: int, cmd_handle: int
     ) -> None:
+    """Accept incoming TCP connections, parse challenges, send encrypted unlock write commands
+    with incrementing counters, and verify status replies."""
     
     current_counter = start_counter
 
