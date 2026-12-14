@@ -93,16 +93,19 @@ def get_log(
     return log
             
                 
-                
-pcap = rdpcap("capture-4.pcap")
-target_adv_a = get_AdvA(pcap)
-print(target_adv_a)
+def main():             
+    pcap = rdpcap("capture-4.pcap")
+    target_adv_a = get_AdvA(pcap)
+    print(target_adv_a)
 
-target_aa = get_AA(target_adv_a, pcap)
-print(hex(target_aa))
+    target_aa = get_AA(target_adv_a, pcap)
+    print(hex(target_aa))
 
-target_handle = get_handle(target_aa, pcap)
-print(hex(target_handle))
+    target_handle = get_handle(target_aa, pcap)
+    print(hex(target_handle))
 
-log_with_flag = get_log(target_aa, target_handle, pcap)
-print(log_with_flag)
+    log_with_flag = get_log(target_aa, target_handle, pcap)
+    print(log_with_flag)
+
+if __name__ == "__main__":
+    main()

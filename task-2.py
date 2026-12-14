@@ -9,8 +9,6 @@ from scapy.layers.bluetooth import ATT_Hdr
 def xor_bytes(b1: bytes, b2: bytes) -> bytes:
     return bytes(x ^ y for x, y in zip(b1, b2))
 
-pcap = rdpcap("capture-5.pcap")
-
 
 def get_grouped_connections(pcap) -> defaultdict:
     
@@ -77,7 +75,7 @@ def get_sessions_parameters(
 
 def get_key_and_verified_crc(
     sessions: list
-    ) -> tuple:
+    ) -> tuple[bytes, str]:
 
     # XORing anything with 0x00 leaves it unchanged
     opcode_key = sessions[0][3][0:1]
@@ -100,7 +98,7 @@ def get_key_and_verified_crc(
         candidate_key = opcode_key + counter_key + challenge_key + crc_key
 
         all_valid = True
-        for counter, challenge, cmd_frame, status_frame, cmd_handle in sessions:
+        for _, _, cmd_frame, _, _ in sessions:
             dec_cmd = xor_bytes(cmd_frame, candidate_key)
             expected_crc = (zlib.crc32(dec_cmd[:7]) & 0xFFFFFFFF).to_bytes(4, crc_endian)
             if dec_cmd[7:11] != expected_crc:
@@ -145,53 +143,75 @@ def get_live_parameters(
     return cmd_handle, unlock_opcode, start_counter
 
 
-cmd_handle, unlock_opcode, start_counter = get_live_parameters(
-    sessions, key, verified_crc_endian
-)
 
 # TCP SERVER LISTENING ON 9101
 
-server_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-server_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-server_sock.bind(("0.0.0.0", 9101))
-server_sock.listen()
-
-current_counter = start_counter
-
-while True:
-    conn, addr = server_sock.accept()
+def run_server():
     
-    with conn, conn.makefile("r", encoding="utf-8") as reader:
-        notify = reader.readline()
-        print(notify.strip())
-        
-        if not notify:
-            continue
-        
-        tokens = notify.strip().split()
-        challenge = bytes.fromhex(tokens[2])
-        
-        unlock_plain_frame = bytes([unlock_opcode]) + current_counter.to_bytes(2, "little") + challenge
+    server_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    server_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    server_sock.bind(("0.0.0.0", 9101))
+    server_sock.listen()
+    return server_sock
 
-        crc_frame = (zlib.crc32(unlock_plain_frame) & 0xFFFFFFFF).to_bytes(4, verified_crc_endian)
+def open_door(
+    server_sock, key: bytes, verified_crc_endian: str, 
+    start_counter: int, unlock_opcode: int, cmd_handle: int
+    ) -> None:
+    
+    current_counter = start_counter
+
+    while True:
+        conn, _ = server_sock.accept()
         
-        unlock_encr_frame = xor_bytes(unlock_plain_frame + crc_frame, key)
-        
-        transmit_msg = f"WRITE {hex(cmd_handle)} {unlock_encr_frame.hex()}\n"
-        conn.sendall(transmit_msg.encode("utf-8"))
-        current_counter += 2
-        
-        notify = reader.readline()
-        print(notify.strip())
-        
-        if not notify:
-            continue
+        with conn, conn.makefile("r", encoding="utf-8") as reader:
+            notify = reader.readline()
+            print(notify.strip())
             
-        tokens = notify.strip().split()
-        status_frame = bytes.fromhex(tokens[2])
-        
-        accept_check = xor_bytes(status_frame, key)[0]
-        if accept_check == 0:
-            print("Accepted and unlocked!")
+            if not notify:
+                continue
             
-# TO-DO REFACTOR!
+            tokens = notify.strip().split()
+            challenge = bytes.fromhex(tokens[2])
+            
+            unlock_plain_frame = bytes([unlock_opcode]) + current_counter.to_bytes(2, "little") + challenge
+
+            crc_frame = (zlib.crc32(unlock_plain_frame) & 0xFFFFFFFF).to_bytes(4, verified_crc_endian)
+            
+            unlock_encr_frame = xor_bytes(unlock_plain_frame + crc_frame, key)
+            
+            transmit_msg = f"WRITE {hex(cmd_handle)} {unlock_encr_frame.hex()}\n"
+            conn.sendall(transmit_msg.encode("utf-8"))
+            current_counter += 2
+            
+            notify = reader.readline()
+            print(notify.strip())
+            
+            if not notify:
+                continue
+                
+            tokens = notify.strip().split()
+            status_frame = bytes.fromhex(tokens[2])
+            
+            accept_check = xor_bytes(status_frame, key)[0]
+            if accept_check == 0:
+                print("Accepted and unlocked!")
+                
+
+def main():
+    pcap = rdpcap("capture-5.pcap")
+    connections = get_grouped_connections(pcap)
+    
+    sessions = get_sessions_parameters(pcap, connections)
+    
+    key, verified_crc_endian = get_key_and_verified_crc(sessions)
+    
+    cmd_handle, unlock_opcode, start_counter = get_live_parameters(
+    sessions, key, verified_crc_endian)
+    
+    server_sock = run_server()
+    open_door(server_sock, key, verified_crc_endian, start_counter, unlock_opcode, cmd_handle)
+    
+    
+if __name__ == "__main__":
+    main()
