@@ -2,7 +2,7 @@ from scapy.all import rdpcap
 from scapy.layers.bluetooth4LE import BTLE, BTLE_ADV_IND, BTLE_CONNECT_REQ
 from scapy.layers.bluetooth import ATT_Hdr
 
-def get_AdvA(pcap):
+def get_AdvA(pcap) -> str:
     
     for pkt in pcap:
         if (
@@ -14,7 +14,9 @@ def get_AdvA(pcap):
             return pkt[BTLE_ADV_IND].AdvA
         
         
-def get_AA(adv_a, pcap):
+def get_AA(
+    adv_a: str, pcap
+    ) -> int:
     
     for pkt in pcap:
         if (
@@ -26,7 +28,9 @@ def get_AA(adv_a, pcap):
                 return pkt[BTLE_CONNECT_REQ].AA
         
         
-def get_handle(aa, pcap):
+def get_handle(
+    aa: int, pcap
+    ) -> int:
     target_uuid = bytes.fromhex("6e400001b5a3f393e0a9e50e24dc4179")
 
     for pkt in pcap:
@@ -50,7 +54,9 @@ def get_handle(aa, pcap):
                     return int.from_bytes(chunk[3:5], "little")
                 
 
-def get_log(aa, hdl, pcap):
+def get_log(
+    aa: int, hdl: int, pcap
+    ) -> str:
     
     chunks = {}
     

@@ -11,7 +11,8 @@ def xor_bytes(b1: bytes, b2: bytes) -> bytes:
 
 pcap = rdpcap("capture-5.pcap")
 
-def get_grouped_connections(pcap):
+
+def get_grouped_connections(pcap) -> defaultdict:
     
     group_by_acc_addr = defaultdict(list)
 
@@ -26,7 +27,10 @@ def get_grouped_connections(pcap):
             
     return group_by_acc_addr
         
-def get_sessions_parameters(pcap, connections):
+           
+def get_sessions_parameters(
+    pcap, connections: defaultdict
+    ) -> list:
     
     sessions = []    
         
@@ -70,41 +74,47 @@ def get_sessions_parameters(pcap, connections):
         
     return sessions
     
-print(len(sessions))
 
-opcode_key = sessions[0][3][0:1]
+def get_key_and_verified_crc(
+    sessions: list
+    ) -> tuple:
 
-counter_pt = sessions[0][0].to_bytes(2, "little")
-counter_key = xor_bytes(counter_pt, sessions[0][2][1:3])
+    # XORing anything with 0x00 leaves it unchanged
+    opcode_key = sessions[0][3][0:1]
 
-challenge_key = xor_bytes(sessions[0][1], sessions[0][2][3:7])
+    counter_pt = sessions[0][0].to_bytes(2, "little")
+    counter_key = xor_bytes(counter_pt, sessions[0][2][1:3])
 
-plain_opcode = xor_bytes(sessions[0][2][0:1], opcode_key)
-plain_7_bytes = plain_opcode + counter_pt + sessions[0][1]
-crc_val = zlib.crc32(plain_7_bytes) & 0xFFFFFFFF
+    challenge_key = xor_bytes(sessions[0][1], sessions[0][2][3:7])
 
-key = None
-verified_crc_endian = None
+    plain_opcode = xor_bytes(sessions[0][2][0:1], opcode_key)
+    plain_7_bytes = plain_opcode + counter_pt + sessions[0][1]
+    crc_val = zlib.crc32(plain_7_bytes) & 0xFFFFFFFF
 
-for crc_endian in ("little", "big"):
-    crc_bytes = crc_val.to_bytes(4, crc_endian)
-    crc_key = xor_bytes(sessions[0][2][7:11], crc_bytes)
-    candidate_key = opcode_key + counter_key + challenge_key + crc_key
+    key = None
+    verified_crc_endian = None
 
-    all_valid = True
-    for counter, challenge, cmd_frame, status_frame, cmd_handle in sessions:
-        dec_cmd = xor_bytes(cmd_frame, candidate_key)
-        expected_crc = (zlib.crc32(dec_cmd[:7]) & 0xFFFFFFFF).to_bytes(4, crc_endian)
-        if dec_cmd[7:11] != expected_crc:
-            all_valid = False
+    for crc_endian in ("little", "big"):
+        crc_bytes = crc_val.to_bytes(4, crc_endian)
+        crc_key = xor_bytes(sessions[0][2][7:11], crc_bytes)
+        candidate_key = opcode_key + counter_key + challenge_key + crc_key
+
+        all_valid = True
+        for counter, challenge, cmd_frame, status_frame, cmd_handle in sessions:
+            dec_cmd = xor_bytes(cmd_frame, candidate_key)
+            expected_crc = (zlib.crc32(dec_cmd[:7]) & 0xFFFFFFFF).to_bytes(4, crc_endian)
+            if dec_cmd[7:11] != expected_crc:
+                all_valid = False
+                break
+
+        if all_valid:
+            key = candidate_key
+            verified_crc_endian = crc_endian
             break
 
-    if all_valid:
-        key = candidate_key
-        verified_crc_endian = crc_endian
-        break
+    assert key is not None, "Failed to recover a valid 11-byte key"
+    return key, verified_crc_endian
 
-assert key is not None, "Failed to recover a valid 11-byte key"
 
 def get_live_parameters(
     sessions: list, key: bytes, crc_endian: str
@@ -118,9 +128,7 @@ def get_live_parameters(
         dec_cmd = xor_bytes(cmd_frame, key)
         dec_status = xor_bytes(status_frame, key)
 
-        expected_status_crc = (zlib.crc32(dec_status[:7]) & 0xFFFFFFFF).to_bytes(
-            4, crc_endian
-        )
+        expected_status_crc = (zlib.crc32(dec_status[:7]) & 0xFFFFFFFF).to_bytes(4, crc_endian)
         if dec_status[0] != 0x00 or dec_status[7:11] != expected_status_crc:
             raise ValueError("Status frame decryption or CRC check failed.")
 
